@@ -74,7 +74,7 @@ client.on('interactionCreate', async (interaction) => {
       connection.on(VoiceConnectionStatus.Disconnected, () => {
         try { connection.destroy(); } catch {}
       });
-      await interaction.reply(`Bot sudah join VC **${voiceChannel.name}** dan diam (AFK).`);
+      await interaction.reply({ content: `Bot sudah join VC **${voiceChannel.name}** dan diam (AFK).`, ephemeral: true });
     } else if (interaction.commandName === 'dc') {
       const connection = getVoiceConnection(interaction.guildId);
       if (!connection) {
@@ -82,7 +82,7 @@ client.on('interactionCreate', async (interaction) => {
         return;
       }
       connection.destroy();
-      await interaction.reply('Bot sudah disconnect dari VC.');
+      await interaction.reply({ content: 'Bot sudah disconnect dari VC.', ephemeral: true });
     }
   } catch (err) {
     console.error('Error interaction:', err);
