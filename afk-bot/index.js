@@ -26,11 +26,32 @@ function saveLastVC(guildId, channelId) {
   const map = loadLastVC();
   map[guildId] = channelId;
   fs.writeFileSync(VC_STATE_FILE, JSON.stringify(map, null, 2));
+  pushVCToBridge(map); // sinkron ke bridge segera (failover peer butuh info ini)
 }
 function clearLastVC(guildId) {
   const map = loadLastVC();
   delete map[guildId];
   fs.writeFileSync(VC_STATE_FILE, JSON.stringify(map, null, 2));
+  pushVCToBridge(map, guildId); // sinkron ke bridge (hapus guild ini)
+}
+// Kirim VC terakhir ke bridge (POST /afk-vc) supaya peer failover tahu VC-nya.
+// Token + URL dibaca dari folder muse-bridge (satu VM dengan bridge). Gagal = diam.
+const AFK_PEER = process.env.AFK_PEER || 'muffu';
+function pushVCToBridge(vcMap, clearGuildId) {
+  try {
+    const bridgeDir = path.join(__dirname, '..', '..', '..', '..', 'muse-bridge');
+    const token = fs.readFileSync(path.join(bridgeDir, 'bridge-token.txt'), 'utf8').trim();
+    const bridgeUrl = (fs.readFileSync(path.join(bridgeDir, 'bridge-url.txt'), 'utf8') || '').trim();
+    if (!token || !bridgeUrl) return;
+    const body = JSON.stringify({ from: AFK_PEER, vc: vcMap || {}, ...(clearGuildId ? { clear: clearGuildId } : {}) });
+    const u = new URL(bridgeUrl.replace(/\/$/, '') + '/afk-vc');
+    const lib = u.protocol === 'https:' ? require('https') : require('http');
+    const req = lib.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Authorization: 'Bearer ' + token }, timeout: 10000 }, (res) => { res.resume(); });
+    req.on('error', () => {});
+    req.on('timeout', () => { req.destroy(); });
+    req.write(body);
+    req.end();
+  } catch (_) { /* diam saja — monitor-push.js sinkronkan tiap menit sebagai cadangan */ }
 }
 
 const client = new Client({
