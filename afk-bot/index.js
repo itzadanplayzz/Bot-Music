@@ -5,7 +5,9 @@ const { Client, GatewayIntentBits, SlashCommandBuilder, REST, Routes } = require
 const { joinVoiceChannel, getVoiceConnection, VoiceConnectionStatus } = require('@discordjs/voice');
 
 const TOKEN = process.env.BOT_TOKEN;
-const TEST_GUILD_ID = process.env.TEST_GUILD_ID; // 1546177569118752819 (testing)
+const GUILD_IDS = (process.env.TEST_GUILD_ID || '')
+  .split(',').map(s => s.trim()).filter(Boolean);
+// Testing: 1546177569118752819, utama (asdaw): 1382229810335453206
 if (!TOKEN) { console.error('BOT_TOKEN kosong di .env'); process.exit(1); }
 
 const client = new Client({
@@ -29,22 +31,26 @@ client.once('clientReady', async () => {
       console.log('Gagal ganti username (mungkin rate limit):', err.message);
     }
   }
-  if (TEST_GUILD_ID) {
-    try {
-      const guild = await client.guilds.fetch(TEST_GUILD_ID);
-      await guild.members.me.setNickname('AFK-Bot');
-      console.log('Nickname bot di guild testing diset jadi AFK-Bot');
-    } catch (err) {
-      console.log('Gagal set nickname:', err.message);
-    }
-  }
-  // Daftarkan command cuma di guild testing (muncul instan, bukan global).
-  if (TEST_GUILD_ID) {
-    const rest = new REST({ version: '10' }).setToken(TOKEN);
-    await rest.put(Routes.applicationGuildCommands(client.user.id, TEST_GUILD_ID), { body: commands });
-    console.log(`Slash command /join dan /dc terdaftar di guild ${TEST_GUILD_ID}`);
-  } else {
+  const rest = new REST({ version: '10' }).setToken(TOKEN);
+  if (GUILD_IDS.length === 0) {
     console.log('TEST_GUILD_ID kosong — command tidak didaftarkan.');
+    return;
+  }
+  // Daftarkan command + set nickname di setiap guild (testing + asdaw).
+  for (const guildId of GUILD_IDS) {
+    try {
+      const guild = await client.guilds.fetch(guildId);
+      await guild.members.me.setNickname('AFK-Bot');
+      console.log(`Nickname bot di guild ${guildId} diset jadi AFK-Bot`);
+    } catch (err) {
+      console.log(`Gagal set nickname di guild ${guildId}:`, err.message);
+    }
+    try {
+      await rest.put(Routes.applicationGuildCommands(client.user.id, guildId), { body: commands });
+      console.log(`Slash command /join dan /dc terdaftar di guild ${guildId}`);
+    } catch (err) {
+      console.log(`Gagal daftar command di guild ${guildId}:`, err.message);
+    }
   }
 });
 
