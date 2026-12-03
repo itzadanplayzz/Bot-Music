@@ -1,4 +1,4 @@
-# AFK Bot
+# AFK-Bot
 
 Bot Discord sederhana: join VC dan diam (AFK). Cuma 2 slash command.
 
@@ -12,6 +12,11 @@ Bot Discord sederhana: join VC dan diam (AFK). Cuma 2 slash command.
    - `TEST_GUILD_ID` — ID server untuk testing (command didaftarkan per-guild, muncul instan).
 2. `npm install`
 3. `bash run.sh` (atau `npm start`)
+
+## Biar bot tidak mati
+- `run.sh` punya respawn loop (seperti AetherDL): kalau bot crash, restart otomatis ~5 detik.
+- `keepalive.sh` dicek tiap 10 menit via cron Muse (`afk-bot-keepalive`): kalau proses bot tidak jalan, keepalive akan start lagi.
+- Nama bot (`AFK-Bot`) diset otomatis saat bot online (username + nickname di guild testing).
 
 ## Catatan
 - Bot ini bot terpisah dari AetherDL (token berbeda).
