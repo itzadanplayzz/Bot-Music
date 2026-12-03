@@ -19,6 +19,25 @@ const commands = [
 
 client.once('clientReady', async () => {
   console.log(`AFK Bot Online: ${client.user.tag}`);
+  // Ganti nama bot jadi AFK-Bot (dulu Bot-music). Username global via API
+  // (limit 2x/jam, gagal tidak apa-apa), nickname per-guild sebagai cadangan.
+  if (client.user.username !== 'AFK-Bot') {
+    try {
+      await client.user.setUsername('AFK-Bot');
+      console.log('Username bot diganti jadi AFK-Bot');
+    } catch (err) {
+      console.log('Gagal ganti username (mungkin rate limit):', err.message);
+    }
+  }
+  if (TEST_GUILD_ID) {
+    try {
+      const guild = await client.guilds.fetch(TEST_GUILD_ID);
+      await guild.members.me.setNickname('AFK-Bot');
+      console.log('Nickname bot di guild testing diset jadi AFK-Bot');
+    } catch (err) {
+      console.log('Gagal set nickname:', err.message);
+    }
+  }
   // Daftarkan command cuma di guild testing (muncul instan, bukan global).
   if (TEST_GUILD_ID) {
     const rest = new REST({ version: '10' }).setToken(TOKEN);
