@@ -11,6 +11,20 @@ fi
 if pgrep -f "node [i]ndex.js" > /dev/null; then
   exit 0
 fi
+# Guard failover: hanya start bot kalau muffu yang holder (afkActive=muffu).
+# Kalau bukan holder (atau holder tidak bisa dipastikan karena bridge mati),
+# JANGAN start — holder yang jalanin bot. Ini cegah double bot saat standby.
+TOKEN_FILE="$HOME/workspace/muse-bridge/bridge-token.txt"
+if [ -f "$TOKEN_FILE" ]; then
+  ACTIVE=$(curl -s -m 5 "http://127.0.0.1:3003/afk-failover-status?token=$(cat "$TOKEN_FILE")" 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('active',''))" 2>/dev/null)
+  if [ "$ACTIVE" != "muffu" ]; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Standby (afkActive=${ACTIVE:-unknown}), tidak start bot." >> keepalive.log
+    exit 0
+  fi
+else
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] Token bridge tidak ada, tidak start bot (holder tidak pasti)." >> keepalive.log
+  exit 0
+fi
 # Jangan timpa bot.log — bukti crash ikut hilang tiap restart.
 # Append saja, dan rotate kalau sudah di atas 5MB.
 if [ -f bot.log ] && [ "$(stat -c%s bot.log 2>/dev/null || echo 0)" -gt 5242880 ]; then
