@@ -67,6 +67,37 @@ function attachConnectionHandlers(connection, guildId) {
   connection.on(VoiceConnectionStatus.Disconnected, () => {
     try { connection.destroy(); } catch {}
   });
+  // Tangkap error voice (mis. proxy putus: "Proxy connection ended before
+  // receiving CONNECT response") supaya proses tidak crash. Tanpa handler ini,
+  // error 'error' yang tidak ditangani mematikan seluruh proses Node (bot
+  // crash tiap ~10 menit lalu run.sh restart + auto-rejoin). Di sini: log,
+  // hancurkan koneksi, lalu rejoin VC yang tersimpan tanpa restart proses.
+  connection.on('error', (err) => {
+    console.log(`Voice error di guild ${guildId}:`, err && err.message ? err.message : err);
+    const channelId = (connection.joinConfig && connection.joinConfig.channelId)
+      || loadLastVC()[guildId];
+    try { connection.destroy(); } catch {}
+    if (!channelId) return;
+    setTimeout(async () => {
+      try {
+        if (getVoiceConnection(guildId)) return; // sudah balik ke VC
+        const guild = await client.guilds.fetch(guildId);
+        const channel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!channel || channel.type !== 2) return; // 2 = GuildVoice
+        const conn = joinVoiceChannel({
+          channelId,
+          guildId,
+          adapterCreator: guild.voiceAdapterCreator,
+          selfDeaf: false,
+          selfMute: false,
+        });
+        attachConnectionHandlers(conn, guildId);
+        console.log(`Voice error: bot rejoin VC **${channel.name}** di guild ${guildId}.`);
+      } catch (e) {
+        console.log(`Voice error: rejoin gagal di guild ${guildId}:`, e.message);
+      }
+    }, 5000);
+  });
 }
 
 async function rejoinSavedVCs() {
